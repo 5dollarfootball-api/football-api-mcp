@@ -1,0 +1,48 @@
+{
+  "name": "football-api-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for the 5DollarFootballAPI — give your AI assistant live football scores, fixtures, standings, odds and full odds movement history",
+  "type": "module",
+  "bin": {
+    "football-api-mcp": "src/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "football",
+    "soccer",
+    "football-api",
+    "soccer-api",
+    "odds",
+    "live-scores",
+    "sports-data",
+    "claude",
+    "ai"
+  ],
+  "author": "5DollarFootballAPI",
+  "license": "MIT",
+  "homepage": "https://5dollarfootballapi.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/5dollarfootball-api/football-api-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/5dollarfootball-api/football-api-mcp/issues"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "fivedollarfootball": "^0.1.1",
+    "zod": "^4.4.3"
+  }
+}
