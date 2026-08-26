@@ -1,6 +1,6 @@
 # football-api-mcp
 
-MCP (Model Context Protocol) server for the [5DollarFootballAPI](https://5dollarfootballapi.com) — gives Claude, Cursor and any MCP-capable AI assistant live football (soccer) data: fixtures, live scores, standings, statistics, betting odds and the **full odds movement history**, including corner and card lines.
+MCP (Model Context Protocol) server for the [5DollarFootballAPI](https://5dollarfootballapi.com) — gives Claude, ChatGPT, Cursor and any MCP-capable AI assistant live football (soccer) data: fixtures, live scores, standings, statistics, betting odds and the **full odds movement history**, including corner and card lines.
 
 Ask your assistant things like:
 
@@ -50,6 +50,27 @@ Add to `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global):
 }
 ```
 
+### ChatGPT (Developer mode)
+
+ChatGPT only connects to **remote** MCP servers (Streamable HTTP over HTTPS), not local
+stdio commands, and needs a Plus/Pro/Business plan with Developer mode enabled. Run the
+server in HTTP mode and expose it with a tunnel:
+
+```bash
+FIVEDOLLARFOOTBALL_API_KEY=fb_live_your_key npx -y football-api-mcp --http --token pick-a-secret
+# in another terminal — any tunnel works, e.g. cloudflared or ngrok
+cloudflared tunnel --url http://localhost:3333
+```
+
+Then in ChatGPT, turn on Developer mode (Settings → Connectors → Advanced), create a new
+connector and paste `https://<your-tunnel-host>/mcp/pick-a-secret` as the server URL with
+authentication set to *None*. `--token` matters here: ChatGPT cannot send custom headers, so the secret in the
+path is what keeps a leaked tunnel URL from spending your API key.
+
+Options: `--host` (default `127.0.0.1`), `--port` (default `3333`), or the equivalent
+`MCP_HTTP_HOST` / `MCP_HTTP_PORT` / `MCP_HTTP_TOKEN` environment variables. The same HTTP
+mode works for any other remote-only MCP client.
+
 ## Tools
 
 | Tool | What it does |
@@ -72,7 +93,8 @@ All tools are read-only. Errors come back as tool errors with the API's error co
 ```bash
 npm install
 npm test          # in-memory MCP client/server tests, no network
-FIVEDOLLARFOOTBALL_API_KEY=... npm start   # run over stdio
+FIVEDOLLARFOOTBALL_API_KEY=... npm start          # run over stdio
+FIVEDOLLARFOOTBALL_API_KEY=... npm start -- --http # run over Streamable HTTP
 ```
 
 The underlying HTTP client is the official [`fivedollarfootball`](https://www.npmjs.com/package/fivedollarfootball) package. Endpoint reference: [5dollarfootballapi.com/docs](https://5dollarfootballapi.com/docs).
