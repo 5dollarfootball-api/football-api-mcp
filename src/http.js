@@ -36,6 +36,14 @@ export function startHttpServer({
       return;
     }
 
+    // Stateless mode has no server-initiated stream and nothing to delete, so
+    // only POST is meaningful (this mirrors the SDK's stateless example).
+    if (req.method !== 'POST') {
+      res.writeHead(405, { allow: 'POST', 'content-type': 'application/json' });
+      res.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed' }, id: null }));
+      return;
+    }
+
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => transport.close().catch(() => {}));
     try {

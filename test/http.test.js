@@ -72,3 +72,13 @@ test('health endpoint does not leak the token', async () => {
     assert.ok(!JSON.stringify(body).includes('s3cret'));
   });
 });
+
+test('GET and DELETE on the endpoint are 405 (stateless has no stream to open)', async () => {
+  await withServer({}, async ({ url }) => {
+    for (const method of ['GET', 'DELETE']) {
+      const res = await fetch(url, { method, headers: { accept: 'text/event-stream' } });
+      assert.equal(res.status, 405, method);
+      assert.equal(res.headers.get('allow'), 'POST');
+    }
+  });
+});
