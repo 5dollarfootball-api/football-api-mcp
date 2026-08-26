@@ -9,6 +9,16 @@ import { z } from 'zod';
 export function buildServer(footballClient, { version = '0.0.0' } = {}) {
   const server = new McpServer({ name: 'football-api-mcp', version });
 
+  // Every tool only reads. Saying so explicitly matters: clients that honour
+  // annotations (ChatGPT in particular) otherwise assume the worst — "public
+  // write / destructive" — and ask for confirmation on every single call.
+  const READ_ONLY = {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  };
+
   const ok = (payload) => ({
     content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
   });
@@ -42,6 +52,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('get_fixtures', {
     description: 'List football fixtures for a calendar day (UTC). Defaults to today. Includes live scores, corners and cards for each match.',
+    annotations: READ_ONLY,
     inputSchema: {
       date: z.string().optional().describe('Day to list, YYYY-MM-DD (UTC). Default: today'),
       league_id: z.number().int().optional().describe('Only this league'),
@@ -54,6 +65,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('get_fixture', {
     description: 'Get one fixture by id, optionally with the event timeline (goals, cards, corners) and match statistics.',
+    annotations: READ_ONLY,
     inputSchema: {
       fixture_id: z.number().int().describe('Fixture id'),
       include_events: z.boolean().optional().describe('Include the event timeline'),
@@ -70,6 +82,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('get_fixture_odds', {
     description: 'Current betting odds for a fixture: 1x2, Asian handicap, goal line, corner line, card lines, BTTS — per bookmaker.',
+    annotations: READ_ONLY,
     inputSchema: {
       fixture_id: z.number().int().describe('Fixture id'),
       market: z.string().optional().describe('One market only, e.g. 1x2, asian, goalline, corner, cards, btts (default: all)'),
@@ -80,6 +93,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('get_odds_history', {
     description: 'Full price-movement history (every recorded tick) for one fixture and market. Each tick has the price, match minute, running score and UTC timestamp.',
+    annotations: READ_ONLY,
     inputSchema: {
       fixture_id: z.number().int().describe('Fixture id'),
       market: z.string().describe('Market: 1x2, asian, goalline, corner, corner_asian, cards, cards_asian, btts, or a *_half variant'),
@@ -91,11 +105,13 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('get_bookmakers', {
     description: 'List the bookmaker slugs usable in the odds tools.',
+    annotations: READ_ONLY,
     inputSchema: {},
   }, run(async () => footballClient.bookmakers()));
 
   server.registerTool('get_standings', {
     description: 'League table for a league and season. type "corner" and "card" return corner/card standings instead of points.',
+    annotations: READ_ONLY,
     inputSchema: {
       league_id: z.number().int().describe('League id'),
       season: z.string().optional().describe('Season, e.g. "2026" or "26/27" (default: current)'),
@@ -107,6 +123,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('search_leagues', {
     description: 'Find leagues by name, country or popularity. Use this to discover league ids.',
+    annotations: READ_ONLY,
     inputSchema: {
       search: z.string().optional().describe('League name substring'),
       country_id: z.number().int().optional().describe('Only this country (see search_countries)'),
@@ -119,6 +136,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('search_countries', {
     description: 'List countries (optionally filtered by name substring), for use with search_leagues.',
+    annotations: READ_ONLY,
     inputSchema: {
       search: z.string().optional().describe('Country name substring'),
       lang: LANG,
@@ -128,6 +146,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('get_league_fixtures', {
     description: "A league season's fixtures and results.",
+    annotations: READ_ONLY,
     inputSchema: {
       league_id: z.number().int().describe('League id'),
       season: z.string().optional().describe('Season, e.g. "2026" or "26/27" (default: newest with fixtures)'),
@@ -140,6 +159,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('get_team_fixtures', {
     description: "A team's matches home or away, most recent first.",
+    annotations: READ_ONLY,
     inputSchema: {
       team_id: z.number().int().describe('Team id'),
       status: STATUS,
@@ -151,6 +171,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
 
   server.registerTool('get_account_status', {
     description: 'Your API plan, usage and rate-limit state.',
+    annotations: READ_ONLY,
     inputSchema: {},
   }, run(async () => footballClient.status()));
 

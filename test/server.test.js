@@ -91,3 +91,12 @@ test('invalid date is a tool error, not a crash', async () => {
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /invalid date/);
 });
+
+test('every tool is annotated read-only', async () => {
+  const client = await connectedPair(stubFootballClient());
+  const { tools } = await client.listTools();
+  for (const tool of tools) {
+    assert.equal(tool.annotations?.readOnlyHint, true, tool.name);
+    assert.equal(tool.annotations?.destructiveHint, false, tool.name);
+  }
+});
