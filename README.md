@@ -62,9 +62,10 @@ FIVEDOLLARFOOTBALL_API_KEY=fb_live_your_key npx -y football-api-mcp --http --tok
 cloudflared tunnel --url http://localhost:3333
 ```
 
-Then in ChatGPT, turn on Developer mode (Settings → Connectors → Advanced), create a new
-connector and paste `https://<your-tunnel-host>/mcp/pick-a-secret` as the server URL with
-authentication set to *None*. `--token` matters here: ChatGPT cannot send custom headers, so the secret in the
+Then in ChatGPT (verified 2026-08): **Settings → Security and login → Developer mode** (toggle
+on), open **Plugins** in the sidebar, click the **+** (Create app), and in the *New Plugin*
+form set Connection to *Server URL*, paste `https://<your-tunnel-host>/mcp/pick-a-secret`,
+set Authentication to *No Auth*, tick the acknowledgement and *Create*, then *Connect*. `--token` matters here: ChatGPT cannot send custom headers, so the secret in the
 path is what keeps a leaked tunnel URL from spending your API key.
 
 Options: `--host` (default `127.0.0.1`), `--port` (default `3333`), or the equivalent
