@@ -175,5 +175,89 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
     inputSchema: {},
   }, run(async () => footballClient.status()));
 
+  // ------------------------------------------------------------- prompts
+
+  server.registerPrompt('todays-briefing', {
+    title: "Today's football briefing",
+    description: 'Summarize the most interesting fixtures of a day: kickoff times, live scores, standout results.',
+    argsSchema: {
+      date: z.string().optional().describe('Day to brief, YYYY-MM-DD (UTC). Default: today'),
+    },
+  }, ({ date }) => ({
+    messages: [{
+      role: 'user',
+      content: {
+        type: 'text',
+        text: `Use the get_fixtures tool${date ? ` with date=${date}` : ''} to fetch the day's football fixtures, `
+          + 'then write a short briefing: group matches by league, lead with anything in play or finished with a '
+          + 'surprising score, note corner counts where they stand out, and list notable upcoming kickoffs with times in UTC.',
+      },
+    }],
+  }));
+
+  server.registerPrompt('odds-movement-report', {
+    title: 'Odds movement report',
+    description: 'Analyze how the betting market moved on one fixture: opening vs closing, key swings, in-play reaction.',
+    argsSchema: {
+      fixture_id: z.string().describe('Fixture id (find one via get_fixtures)'),
+      market: z.string().optional().describe('Market to analyze, e.g. 1x2, asian, corner (default 1x2)'),
+    },
+  }, ({ fixture_id, market }) => ({
+    messages: [{
+      role: 'user',
+      content: {
+        type: 'text',
+        text: `Use get_fixture on fixture ${fixture_id} for context, then get_odds_history with market=${market || '1x2'} `
+          + 'to pull the full tick history. Report: opening vs latest pre-match price for each side with percentage moves, '
+          + 'which side the money favoured, any line changes, and how prices reacted in play to goals or cards. '
+          + 'Finish with a one-sentence plain-language read of what the market believed.',
+      },
+    }],
+  }));
+
+  server.registerPrompt('corner-scout', {
+    title: 'Corner stats scout',
+    description: "Scout a league's corner tendencies from its corner standings and recent results.",
+    argsSchema: {
+      league_id: z.string().describe('League id (find one via search_leagues)'),
+    },
+  }, ({ league_id }) => ({
+    messages: [{
+      role: 'user',
+      content: {
+        type: 'text',
+        text: `Use get_standings with league_id=${league_id} and type=corner, plus get_league_fixtures with status=finished `
+          + 'for the recent matches. Identify the teams generating and conceding the most corners, call out any team whose '
+          + 'corner numbers diverge from their league position, and summarize which upcoming pairings look corner-heavy.',
+      },
+    }],
+  }));
+
+  // ----------------------------------------------------------- resources
+
+  server.registerResource('popular-leagues', 'football://leagues/popular', {
+    title: 'Popular leagues',
+    description: 'The popular football leagues with their ids, for use with the league tools.',
+    mimeType: 'application/json',
+  }, async (uri) => ({
+    contents: [{
+      uri: uri.href,
+      mimeType: 'application/json',
+      text: JSON.stringify((await footballClient.leagues({ popular: true, perPage: 100 })).data, null, 2),
+    }],
+  }));
+
+  server.registerResource('bookmakers', 'football://bookmakers', {
+    title: 'Bookmakers',
+    description: 'The bookmaker slugs accepted by the odds tools.',
+    mimeType: 'application/json',
+  }, async (uri) => ({
+    contents: [{
+      uri: uri.href,
+      mimeType: 'application/json',
+      text: JSON.stringify(await footballClient.bookmakers(), null, 2),
+    }],
+  }));
+
   return server;
 }

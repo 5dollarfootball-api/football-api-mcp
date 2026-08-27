@@ -89,6 +89,20 @@ mode works for any other remote-only MCP client.
 | `get_team_fixtures` | A team's matches, most recent first |
 | `get_account_status` | Your plan, usage and rate-limit state |
 
+## Prompts
+
+One-shot analysis templates you can invoke from any prompt-aware client:
+
+| Prompt | What it produces |
+|---|---|
+| `todays-briefing` | A grouped briefing of the day's fixtures, live scores and standout numbers |
+| `odds-movement-report` | Opening vs closing analysis of one fixture's market with in-play reaction |
+| `corner-scout` | A league's corner tendencies from its corner standings and recent results |
+
+## Resources
+
+Attachable context data: `football://leagues/popular` (popular league ids) and `football://bookmakers` (bookmaker slugs for the odds tools).
+
 All tools are read-only. Errors come back as tool errors with the API's error code and request id, so the assistant can explain what went wrong.
 
 ## Development

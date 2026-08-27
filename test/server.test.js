@@ -100,3 +100,27 @@ test('every tool is annotated read-only', async () => {
     assert.equal(tool.annotations?.destructiveHint, false, tool.name);
   }
 });
+
+test('prompts are registered and render with arguments', async () => {
+  const client = await connectedPair(stubFootballClient());
+  const { prompts } = await client.listPrompts();
+  assert.deepEqual(prompts.map((p) => p.name).sort(),
+    ['corner-scout', 'odds-movement-report', 'todays-briefing']);
+  const rendered = await client.getPrompt({
+    name: 'odds-movement-report',
+    arguments: { fixture_id: '42', market: 'corner' },
+  });
+  assert.match(rendered.messages[0].content.text, /fixture 42/);
+  assert.match(rendered.messages[0].content.text, /market=corner/);
+});
+
+test('resources are registered and readable', async () => {
+  const client = await connectedPair(stubFootballClient({
+    bookmakers: async () => [{ slug: 'bet365' }],
+  }));
+  const { resources } = await client.listResources();
+  assert.deepEqual(resources.map((r) => r.uri).sort(),
+    ['football://bookmakers', 'football://leagues/popular']);
+  const read = await client.readResource({ uri: 'football://bookmakers' });
+  assert.deepEqual(JSON.parse(read.contents[0].text), [{ slug: 'bet365' }]);
+});
