@@ -1,6 +1,6 @@
 {
   "name": "football-api-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "MCP server for the 5DollarFootballAPI — give Claude, ChatGPT or Cursor live football scores, fixtures, standings, odds and full odds movement history (stdio + Streamable HTTP)",
   "type": "module",
   "bin": {
