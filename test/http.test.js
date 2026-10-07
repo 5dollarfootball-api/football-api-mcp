@@ -82,3 +82,95 @@ test('GET and DELETE on the endpoint are 405 (stateless has no stream to open)',
     }
   });
 });
+
+// ---------------------------------------------------------------- hosted mode
+
+const KEY_A = `fb_live_${'a'.repeat(32)}`;
+const KEY_B = `fb_live_${'b'.repeat(32)}`;
+
+// Each caller's client echoes the key it was built with, so a test can tell whose it got.
+async function withHostedServer(fn) {
+  const seen = [];
+  const clientFor = (key) => {
+    seen.push(key);
+    return { status: async () => ({ key }) };
+  };
+  const server = await startHttpServer({ clientFor, version: '0.0.0-test', port: 0 });
+  try {
+    await fn({ ...server, seen });
+  } finally {
+    await server.close();
+  }
+}
+
+async function whoAmI(client) {
+  const result = await client.callTool({ name: 'get_account_status', arguments: {} });
+  return JSON.parse(result.content[0].text).key;
+}
+
+const post = (url, headers = {}) => fetch(url, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+});
+
+test('hosted: API key as a path segment', async () => {
+  await withHostedServer(async ({ url }) => {
+    assert.match(url, /\/mcp$/);
+    const client = await connect(`${url}/${KEY_A}`);
+    assert.equal((await client.listTools()).tools.length, 11);
+    assert.equal(await whoAmI(client), KEY_A);
+    await client.close();
+  });
+});
+
+test('hosted: API key as a Bearer header', async () => {
+  await withHostedServer(async ({ url }) => {
+    const client = new Client({ name: 'test-client', version: '0.0.0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(url), {
+      requestInit: { headers: { authorization: `Bearer ${KEY_B}` } },
+    }));
+    assert.equal(await whoAmI(client), KEY_B);
+    await client.close();
+  });
+});
+
+test('hosted: concurrent callers each spend their own key', async () => {
+  await withHostedServer(async ({ url }) => {
+    const a = await connect(`${url}/${KEY_A}`);
+    const b = await connect(`${url}/${KEY_B}`);
+    const [ka, kb] = await Promise.all([whoAmI(a), whoAmI(b)]);
+    assert.equal(ka, KEY_A);
+    assert.equal(kb, KEY_B);
+    await Promise.all([a.close(), b.close()]);
+  });
+});
+
+test('hosted: missing or malformed key is 401 and never builds a client', async () => {
+  await withHostedServer(async ({ url, seen }) => {
+    const attempts = [
+      post(url),
+      post(`${url}/not-a-key`),
+      post(`${url}/fb_live_short`),
+      post(url, { authorization: 'Bearer nope' }),
+      post(url, { authorization: `Basic ${KEY_A}` }),
+    ];
+    for (const res of await Promise.all(attempts)) {
+      assert.equal(res.status, 401);
+      const body = await res.json();
+      assert.match(body.error.message, /API key/);
+    }
+    assert.deepEqual(seen, []);
+  });
+});
+
+test('hosted: unknown paths are 404, non-POST is 405, health leaks nothing', async () => {
+  await withHostedServer(async ({ url }) => {
+    const origin = new URL(url).origin;
+    assert.equal((await post(`${origin}/mcp/${KEY_A}/extra`)).status, 404);
+    assert.equal((await post(`${origin}/other`)).status, 404);
+    assert.equal((await fetch(`${url}/${KEY_A}`, { headers: { accept: 'text/event-stream' } })).status, 405);
+    const health = await (await fetch(`${origin}/healthz`)).json();
+    assert.equal(health.mcp, '/mcp/<api-key>');
+  });
+});
