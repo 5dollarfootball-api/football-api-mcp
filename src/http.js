@@ -11,6 +11,29 @@ const BEARER = /^Bearer\s+(\S+)$/i;
 const NO_KEY_MESSAGE = 'Missing or malformed API key. Connect to /mcp/<your-api-key>, or send '
   + '"Authorization: Bearer <your-api-key>" to /mcp. Get a free key at https://5dollarfootballapi.com';
 
+// A person pasting the endpoint into a browser address bar, as opposed to an MCP
+// client probing for an SSE stream (which asks for text/event-stream).
+const fromBrowser = (req) => req.method === 'GET' && /\btext\/html\b/i.test(req.headers.accept ?? '');
+
+// Static on purpose: it never echoes the request path, which may carry an API key.
+const helpPage = (hosted) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>football-api-mcp</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:36rem;margin:12vh auto;padding:0 1.25rem;color:#1a1a1a}h1{font-size:1.3rem}</style>
+</head>
+<body>
+<h1>This is an MCP server, not a web page</h1>
+<p>It gives AI assistants live football data from 5DollarFootballAPI: fixtures, scores, standings, odds and odds history.</p>
+<p>To use it, copy this page's address and add it as a custom connector (remote MCP server) in Claude, ChatGPT or any other MCP client. Opening it in a browser does nothing.</p>
+${hosted ? '<p>The address ends with your API key, so treat it like a password.</p>\n' : ''}<p><a href="https://github.com/5dollarfootball-api/football-api-mcp#readme">Setup guide</a> · <a href="https://5dollarfootballapi.com">Get an API key</a></p>
+</body>
+</html>
+`;
+
 /**
  * The caller's API key in hosted mode: `undefined` when the path is not the
  * MCP endpoint at all, `null` when it is but no key was supplied.
@@ -66,6 +89,16 @@ export function startHttpServer({
     if (!onEndpoint) {
       res.writeHead(404, { 'content-type': 'text/plain' });
       res.end('not found');
+      return;
+    }
+
+    if (fromBrowser(req)) {
+      res.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+        'referrer-policy': 'no-referrer',
+      });
+      res.end(helpPage(hosted));
       return;
     }
 

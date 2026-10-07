@@ -174,3 +174,33 @@ test('hosted: unknown paths are 404, non-POST is 405, health leaks nothing', asy
     assert.equal(health.mcp, '/mcp/<api-key>');
   });
 });
+
+// ------------------------------------------------------- opened in a browser
+
+const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+
+test('a browser opening the endpoint gets a help page instead of a JSON-RPC error', async () => {
+  await withServer({}, async ({ url }) => {
+    const res = await fetch(url, { headers: { accept: BROWSER_ACCEPT } });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /^text\/html/);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    const html = await res.text();
+    assert.match(html, /MCP server, not a web page/);
+    assert.ok(!html.includes('API key, so treat'));
+  });
+});
+
+test('hosted: the help page never echoes the key from the path', async () => {
+  await withHostedServer(async ({ url, seen }) => {
+    const res = await fetch(`${url}/${KEY_A}`, { headers: { accept: BROWSER_ACCEPT } });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
+    const html = await res.text();
+    assert.match(html, /treat it like a password/);
+    assert.ok(!html.includes(KEY_A));
+    assert.deepEqual(seen, []);
+    // Off the endpoint a browser still gets a plain 404.
+    assert.equal((await fetch(`${new URL(url).origin}/other`, { headers: { accept: BROWSER_ACCEPT } })).status, 404);
+  });
+});
