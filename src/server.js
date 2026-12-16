@@ -114,7 +114,7 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
     annotations: READ_ONLY,
     inputSchema: {
       league_id: z.number().int().describe('League id'),
-      season: z.string().optional().describe('Season, e.g. "2026" or "26/27" (default: current)'),
+      season: z.string().optional().describe('Season, e.g. "2026" or "26/27" (default: current). Some leagues have no season records; for those season_not_found carries season_addressing "date": omit season instead of trying other spellings'),
       type: z.enum(['total', 'corner', 'card']).optional().describe('Table type (default total)'),
       lang: LANG,
     },
@@ -145,11 +145,11 @@ export function buildServer(footballClient, { version = '0.0.0' } = {}) {
   }, run(async ({ search, lang, page }) => paged(await footballClient.countries({ search, lang, page }))));
 
   server.registerTool('get_league_fixtures', {
-    description: "A league season's fixtures and results.",
+    description: "A league's fixtures and results, newest first, optionally for one season. A 404 season_not_found affects only that league and season: other calls are unaffected.",
     annotations: READ_ONLY,
     inputSchema: {
       league_id: z.number().int().describe('League id'),
-      season: z.string().optional().describe('Season, e.g. "2026" or "26/27" (default: newest with fixtures)'),
+      season: z.string().optional().describe('Season, e.g. "2026" or "26/27" (default: the plan\'s full window plus upcoming fixtures). Some leagues have no season records; for those season_not_found carries season_addressing "date": omit season instead of trying other spellings'),
       status: STATUS,
       lang: LANG,
       page: PAGE,
